@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>用户信息 | 分享</title>
+  <script src="database.js"></script>
+  <style>
+    :root {
+      --primary: #3f5368; --bg: #f7f4ee; --line: #e2ddd5;
+      --text: #2f2f2f; --subtext: #88837d; --card: #fcfaf6;
+      --radius: 14px; --shadow: 0 6px 22px rgba(55,70,85,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; background: var(--bg); color: var(--text); line-height: 1.8; }
+    .container { width: min(980px,92%); margin: 0 auto; }
+    .topbar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); background: rgba(247,244,238,0.9); }
+    .topbar-inner { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { color: var(--primary); text-decoration: none; font-size: 18px; }
+    .link { text-decoration: none; color: var(--subtext); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; background: #f3f0ea; }
+    main { padding: 30px 0 42px; }
+    .layout { display: grid; grid-template-columns: 1.05fr .95fr; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .profile-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .avatar { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; color: #fff; font-weight: 700; background: #8f9aa5; }
+    .avatar.has-image { background-size: contain; background-repeat: no-repeat; background-position: center; color: transparent; background-color: #fff; }
+    .name { font-size: 20px; color: var(--primary); }
+    .sub { color: var(--subtext); font-size: 14px; }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+    .stat { border: 1px solid var(--line); border-radius: 12px; background: #f4f0ea; padding: 10px; text-align: center; }
+    .stat b { font-size: 18px; color: var(--primary); display: block; }
+    .stat span { color: var(--subtext); font-size: 12px; }
+    .section-title { color: var(--primary); font-size: 18px; margin-bottom: 10px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; margin-bottom: 6px; color: #5f5b56; font-size: 14px; }
+    .field input { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #f8f5ef; padding: 10px 12px; font: inherit; outline: none; }
+    .action-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { border: 0; border-radius: 999px; height: 36px; padding: 0 13px; color: #fff; background: var(--primary); cursor: pointer; }
+    .btn-light { color: var(--primary); background: #e7e1d7; }
+    .recent-list { margin-top: 8px; display: grid; gap: 8px; }
+    .recent-item { border: 1px solid var(--line); border-radius: 10px; background: #f8f4ee; padding: 8px 10px; color: #4a4a4a; font-size: 14px; }
+    .crop-modal { position: fixed; inset: 0; background: rgba(37,46,56,0.42); display: none; align-items: center; justify-content: center; z-index: 40; padding: 16px; }
+    .crop-card { width: min(440px,100%); background: #fbf9f3; border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+    .crop-title { color: var(--primary); margin-bottom: 10px; font-size: 18px; }
+    .crop-sub { color: var(--subtext); font-size: 13px; margin-bottom: 10px; }
+    .crop-canvas-wrap { border: 1px solid var(--line); border-radius: 12px; background: #efe9df; padding: 10px; margin-bottom: 10px; display: flex; justify-content: center; }
+    #cropCanvas { width: 260px; height: 260px; border-radius: 12px; background: #ddd5ca; cursor: grab; touch-action: none; }
+    #cropCanvas.dragging { cursor: grabbing; }
+    .zoom-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--subtext); font-size: 13px; }
+    .zoom-row input[type="range"] { width: 100%; }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html">分享 · 用户信息</a>
+      <div>
+        <a class="link" href="index.html">返回首页</a>
+        <a class="link" href="submit.html">去投稿</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="layout">
+      <section class="card">
+        <div class="profile-head">
+          <div class="avatar" id="avatar">访</div>
+          <div>
+            <p class="name" id="profileName">访客</p>
+            <p class="sub" id="profileSub">未登录</p>
+          </div>
+        </div>
+        <div class="action-row" style="margin-bottom:10px;">
+          <button class="btn btn-light" id="uploadAvatarBtn" type="button">更换头像</button>
+          <input id="avatarFileInput" type="file" accept="image/*" style="display:none;">
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="articleCount">0</b><span>发布文章</span></div>
+          <div class="stat"><b id="registerDays">0</b><span>账号天数</span></div>
+          <div class="stat"><b id="statusText">离线</b><span>账号状态</span></div>
+        </div>
+        <h3 class="section-title" style="margin-top:16px;">最近发布</h3>
+        <div class="recent-list" id="recentList"><div class="recent-item">暂无文章记录</div></div>
+      </section>
+
+      <section class="card">
+        <h3 class="section-title">账号操作</h3>
+        <div class="field">
+          <label for="username">用户名</label>
+          <input id="username" placeholder="请输入用户名（至少2位）">
+        </div>
+        <div class="field">
+          <label for="password">密码</label>
+          <input id="password" type="password" placeholder="请输入密码（至少6位）">
+        </div>
+        <div class="action-row">
+          <button class="btn" id="registerBtn" type="button">注册</button>
+          <button class="btn btn-light" id="loginBtn" type="button">登录</button>
+          <button class="btn btn-light" id="logoutBtn" type="button">退出登录</button>
+        </div>
+
+        <h3 class="section-title" style="margin-top:16px;">修改密码</h3>
+        <div class="field">
+          <label for="oldPassword">旧密码</label>
+          <input id="oldPassword" type="password" placeholder="请输入当前密码">
+        </div>
+        <div class="field">
+          <label for="newPassword">新密码</label>
+          <input id="newPassword" type="password" placeholder="请输入新密码（至少6位）">
+        </div>
+        <div class="field">
+          <label for="confirmPassword">确认新密码</label>
+          <input id="confirmPassword" type="password" placeholder="请再次输入新密码">
+        </div>
+        <div class="action-row">
+          <button class="btn" id="changePasswordBtn" type="button">确认修改密码</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="crop-modal" id="cropModal">
+    <div class="crop-card">
+      <h3 class="crop-title">裁剪头像</h3>
+      <p class="crop-sub">拖动图片调整位置，滑动缩放后保存。</p>
+      <div class="crop-canvas-wrap">
+        <canvas id="cropCanvas" width="260" height="260"></canvas>
+      </div>
+      <div class="zoom-row">
+        <span>缩放</span>
+        <input id="zoomRange" type="range" min="1" max="3" step="0.01" value="1">
+      </div>
+      <div class="action-row">
+        <button class="btn btn-light" id="cancelCropBtn" type="button">取消</button>
+        <button class="btn" id="saveCropBtn" type="button">保存头像</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function refreshData() {
+      users = Database.getUsers();
+      currentUser = Database.getCurrentUser();
+      profileMeta = Database.getProfileMeta();
+      articles = Database.getArticles();
+      avatarMap = Database.getAvatarMap();
+    }
+
+    refreshData();
+
+    const avatar = document.getElementById("avatar");
+    const profileName = document.getElementById("profileName");
+    const profileSub = document.getElementById("profileSub");
+    const articleCount = document.getElementById("articleCount");
+    const registerDays = document.getElementById("registerDays");
+    const statusText = document.getElementById("statusText");
+    const recentList = document.getElementById("recentList");
+    const usernameInput = document.getElementById("username");
+    const passwordInput = document.getElementById("password");
+    const oldPasswordInput = document.getElementById("oldPassword");
+    const newPasswordInput = document.getElementById("newPassword");
+    const confirmPasswordInput = document.getElementById("confirmPassword");
+    const uploadAvatarBtn = document.getElementById("uploadAvatarBtn");
+    const avatarFileInput = document.getElementById("avatarFileInput");
+    const cropModal = document.getElementById("cropModal");
+    const cropCanvas = document.getElementById("cropCanvas");
+    const zoomRange = document.getElementById("zoomRange");
+    const cropCtx = cropCanvas.getContext("2d");
+
+    let cropState = { image: null, baseScale: 1, scale: 1, offsetX: 0, offsetY: 0, dragging: false, startX: 0, startY: 0 };
+
+    function greetingByHour() {
+      const h = new Date().getHours();
+      if (h < 6) return "夜深了"; if (h < 12) return "早上好"; if (h < 18) return "下午好";
+      return "晚上好";
+    }
+
+    function buildAvatarColor(name) {
+      const palette = ["#5b7187","#7e6a9f","#8a6b5f","#6f8c76","#607d8b","#9b7b59"];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) hash += name.charCodeAt(i) * (i + 3);
+      return palette[Math.abs(hash) % palette.length];
+    }
+
+    function ensureUserMeta(name) {
+      if (!profileMeta[name]) { profileMeta[name] = { joinedAt: new Date().toISOString().slice(0, 10) }; Database.saveProfileMeta(profileMeta); }
+    }
+
+    function getDaysFrom(dateText) {
+      if (!dateText) return 0;
+      const start = new Date(dateText + "T00:00:00"); const now = new Date();
+      return Math.max(Math.floor((now - start) / 86400000) + 1, 1);
+    }
+
+    function renderProfile() {
+      const name = currentUser || "访客";
+      avatar.style.background = buildAvatarColor(name); avatar.classList.remove("has-image");
+      if (currentUser && avatarMap[currentUser]) {
+        avatar.textContent = "";
+        avatar.style.backgroundImage = `url("${avatarMap[currentUser]}")`;
+        avatar.style.backgroundSize = "cover"; avatar.style.backgroundPosition = "center";
+        avatar.style.backgroundRepeat = "no-repeat"; avatar.classList.add("has-image");
+      } else { avatar.textContent = name.slice(0, 1); avatar.style.backgroundImage = "none"; }
+      profileName.textContent = name;
+      profileSub.textContent = currentUser ? greetingByHour() + "，欢迎回来" : "未登录，请先注册或登录";
+      statusText.textContent = currentUser ? "在线" : "离线";
+
+      const mine = currentUser ? articles.filter(a => a.author === currentUser) : [];
+      articleCount.textContent = String(mine.length);
+      const joinedAt = currentUser && profileMeta[currentUser] ? profileMeta[currentUser].joinedAt : "";
+      registerDays.textContent = String(getDaysFrom(joinedAt));
+
+      recentList.innerHTML = "";
+      if (!mine.length) { recentList.innerHTML = '<div class="recent-item">暂无文章记录</div>'; }
+      else { mine.slice(0, 4).forEach(a => { const item = document.createElement("div"); item.className = "recent-item"; item.textContent = a.createdAt + " · " + a.title; recentList.appendChild(item); }); }
+    }
+
+    function clampOffsets() {
+      if (!cropState.image) return;
+      const imgW = cropState.image.width * cropState.baseScale * cropState.scale;
+      const imgH = cropState.image.height * cropState.baseScale * cropState.scale;
+      const boundX = Math.max(0, (imgW - cropCanvas.width) / 2);
+      const boundY = Math.max(0, (imgH - cropCanvas.height) / 2);
+      cropState.offsetX = Math.min(boundX, Math.max(-boundX, cropState.offsetX));
+      cropState.offsetY = Math.min(boundY, Math.max(-boundY, cropState.offsetY));
+    }
+
+    function drawCropCanvas() {
+      cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
+      cropCtx.fillStyle = "#ddd5ca"; cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
+      if (!cropState.image) return;
+      const drawW = cropState.image.width * cropState.baseScale * cropState.scale;
+      const drawH = cropState.image.height * cropState.baseScale * cropState.scale;
+      const x = (cropCanvas.width - drawW) / 2 + cropState.offsetX;
+      const y = (cropCanvas.height - drawH) / 2 + cropState.offsetY;
+      cropCtx.drawImage(cropState.image, x, y, drawW, drawH);
+    }
+
+    function openCropModal(image) {
+      cropState.image = image;
+      cropState.baseScale = Math.max(cropCanvas.width / image.width, cropCanvas.height / image.height);
+      cropState.scale = 1; cropState.offsetX = 0; cropState.offsetY = 0;
+      zoomRange.value = "1"; cropModal.style.display = "flex"; drawCropCanvas();
+    }
+
+    function closeCropModal() {
+      cropModal.style.display = "none"; cropState.image = null; cropState.dragging = false; cropCanvas.classList.remove("dragging");
+    }
+
+    function getClientPoint(event) {
+      if (event.touches && event.touches[0]) return event.touches[0];
+      if (event.changedTouches && event.changedTouches[0]) return event.changedTouches[0];
+      return event;
+    }
+
+    document.getElementById("registerBtn").addEventListener("click", () => {
+      refreshData();
+      const username = usernameInput.value.trim(); const password = passwordInput.value;
+      if (username.length < 2) return alert("用户名至少需要2位");
+      if (password.length < 6) return alert("密码至少需要6位");
+      if (users.some(u => u.username === username)) return alert("用户名已存在");
+      users.push({ username, password }); Database.saveUsers(users);
+      ensureUserMeta(username); currentUser = username; Database.setCurrentUser(username);
+      passwordInput.value = ""; renderProfile(); alert("注册成功，已自动登录");
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", () => {
+      refreshData();
+      const username = usernameInput.value.trim(); const password = passwordInput.value;
+      const matched = users.find(u => u.username === username && u.password === password);
+      if (!matched) return alert("用户名或密码错误");
+      ensureUserMeta(matched.username); currentUser = matched.username; Database.setCurrentUser(currentUser);
+      passwordInput.value = ""; renderProfile(); alert("登录成功");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      refreshData();
+      currentUser = ""; Database.clearCurrentUser(); renderProfile(); alert("已退出登录");
+    });
+
+    document.getElementById("changePasswordBtn").addEventListener("click", () => {
+      refreshData();
+      if (!currentUser) return alert("请先登录后再修改密码");
+      const oldPwd = oldPasswordInput.value; const newPwd = newPasswordInput.value; const confirmPwd = confirmPasswordInput.value;
+      if (!oldPwd || !newPwd || !confirmPwd) return alert("请完整填写密码信息");
+      if (newPwd.length < 6) return alert("新密码至少需要6位");
+      if (newPwd !== confirmPwd) return alert("两次输入的新密码不一致");
+      const idx = users.findIndex(u => u.username === currentUser);
+      if (idx === -1) return alert("当前账号不存在，请重新登录");
+      if (users[idx].password !== oldPwd) return alert("旧密码输入错误");
+      users[idx].password = newPwd; Database.saveUsers(users);
+      oldPasswordInput.value = ""; newPasswordInput.value = ""; confirmPasswordInput.value = "";
+      alert("密码修改成功");
+    });
+
+    uploadAvatarBtn.addEventListener("click", () => { refreshData(); if (!currentUser) return alert("请先登录后再上传头像"); avatarFileInput.click(); });
+
+    avatarFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0]; if (!file) return;
+      if (!file.type.startsWith("image/")) { alert("请选择图片文件"); avatarFileInput.value = ""; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const image = new Image();
+        image.onload = () => { openCropModal(image); avatarFileInput.value = ""; };
+        image.src = String(reader.result || "");
+      }; reader.readAsDataURL(file);
+    });
+
+    zoomRange.addEventListener("input", () => { cropState.scale = Number(zoomRange.value); clampOffsets(); drawCropCanvas(); });
+
+    cropCanvas.addEventListener("mousedown", (event) => {
+      if (!cropState.image) return;
+      const point = getClientPoint(event); cropState.dragging = true;
+      cropState.startX = point.clientX; cropState.startY = point.clientY; cropCanvas.classList.add("dragging");
+    });
+    window.addEventListener("mousemove", (event) => {
+      if (!cropState.dragging) return;
+      const point = getClientPoint(event);
+      cropState.offsetX += point.clientX - cropState.startX; cropState.offsetY += point.clientY - cropState.startY;
+      cropState.startX = point.clientX; cropState.startY = point.clientY; clampOffsets(); drawCropCanvas();
+    });
+    window.addEventListener("mouseup", () => { cropState.dragging = false; cropCanvas.classList.remove("dragging"); });
+
+    cropCanvas.addEventListener("touchstart", (event) => {
+      if (!cropState.image) return; event.preventDefault();
+      const point = getClientPoint(event); cropState.dragging = true;
+      cropState.startX = point.clientX; cropState.startY = point.clientY; cropCanvas.classList.add("dragging");
+    }, { passive: false });
+    window.addEventListener("touchmove", (event) => {
+      if (!cropState.dragging) return; event.preventDefault();
+      const point = getClientPoint(event);
+      cropState.offsetX += point.clientX - cropState.startX; cropState.offsetY += point.clientY - cropState.startY;
+      cropState.startX = point.clientX; cropState.startY = point.clientY; clampOffsets(); drawCropCanvas();
+    }, { passive: false });
+    window.addEventListener("touchend", () => { cropState.dragging = false; cropCanvas.classList.remove("dragging"); });
+
+    document.getElementById("cancelCropBtn").addEventListener("click", closeCropModal);
+
+    document.getElementById("saveCropBtn").addEventListener("click", () => {
+      refreshData();
+      if (!cropState.image || !currentUser) return;
+      const outCanvas = document.createElement("canvas"); outCanvas.width = 200; outCanvas.height = 200;
+      const outCtx = outCanvas.getContext("2d");
+      const srcW = cropState.image.width * cropState.baseScale * cropState.scale;
+      const srcH = cropState.image.height * cropState.baseScale * cropState.scale;
+      const srcX = (cropCanvas.width - srcW) / 2 + cropState.offsetX;
+      const srcY = (cropCanvas.height - srcH) / 2 + cropState.offsetY;
+      const sx = Math.max(0, -srcX), sy = Math.max(0, -srcY);
+      const sw = Math.min(srcW, cropCanvas.width - sx), sh = Math.min(srcH, cropCanvas.height - sy);
+      const dx = Math.max(0, srcX), dy = Math.max(0, srcY);
+      outCtx.drawImage(cropState.image, sx, sy, sw, sh, dx, dy, sw, sh);
+      avatarMap[currentUser] = outCanvas.toDataURL("image/png", 0.85);
+      Database.saveAvatarMap(avatarMap); renderProfile(); closeCropModal(); alert("头像已更新");
+    });
+
+    renderProfile();
+
+    Database.onStorageChange(() => { refreshData(); renderProfile(); });
+
+    setInterval(() => {
+      const wasLoggedIn = currentUser;
+      refreshData();
+      if (wasLoggedIn && !currentUser) { renderProfile(); alert("登录会话已过期，请重新登录"); }
+    }, 60000);
+  </script>
+</body>
+</html>

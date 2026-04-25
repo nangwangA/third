@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分享 | 单页面网站</title>
+  <script src="database.js"></script>
+  <style>
+    :root {
+      --primary: #3f5368;
+      --bg: #f7f4ee;
+      --muted-bg: #efebe4;
+      --line: #e2ddd5;
+      --text: #2f2f2f;
+      --subtext: #88837d;
+      --accent: #b08968;
+      --card: #fcfaf6;
+      --radius: 14px;
+      --shadow: 0 6px 22px rgba(55, 70, 85, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.8; }
+    a { color: inherit; text-decoration: none; }
+    .container { width: min(1100px, 92%); margin: 0 auto; }
+    .nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(8px); background: rgba(247, 244, 238, 0.84); border-bottom: 1px solid var(--line); }
+    .nav-inner { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .brand { font-size: 18px; color: var(--primary); letter-spacing: 1px; white-space: nowrap; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .user-chip { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: 999px; background: #f1ece4; cursor: pointer; max-width: 260px; }
+    .user-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 600; flex-shrink: 0; background: #8f9aa5; }
+    .user-avatar.has-image { background-size: contain; background-repeat: no-repeat; background-position: center; color: transparent; background-color: #fff; }
+    .user-meta { min-width: 0; line-height: 1.2; }
+    .user-name { font-size: 12px; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-extra { font-size: 11px; color: var(--subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .menu { display: flex; gap: 14px; flex-wrap: wrap; }
+    .menu a { padding: 6px 10px; border-radius: 8px; color: var(--subtext); transition: all .2s ease; }
+    .menu a:hover { color: var(--primary); background: var(--muted-bg); }
+    .nav-search { display: flex; align-items: center; gap: 8px; }
+    .input { width: 220px; max-width: 44vw; height: 38px; border: 1px solid var(--line); background: #f4f1eb; border-radius: 999px; padding: 0 14px; outline: none; color: var(--text); transition: border-color .2s ease; }
+    .input:focus { border-color: var(--primary); }
+    .btn { border: 0; cursor: pointer; border-radius: 999px; height: 38px; padding: 0 14px; color: #fff; background: var(--primary); transition: transform .12s ease, opacity .2s ease; }
+    .btn:hover { opacity: .92; }
+    .btn:active { transform: scale(.98); }
+    .hero { padding: 62px 0 40px; text-align: center; }
+    .hero h1 { font-weight: 500; font-size: clamp(24px, 5vw, 38px); color: var(--primary); letter-spacing: 1px; }
+    .hero p { margin-top: 12px; color: var(--subtext); }
+    .section { padding: 28px 0 8px; }
+    .section-title { font-size: 24px; color: var(--primary); margin-bottom: 12px; }
+    .section-sub { color: var(--subtext); margin-bottom: 18px; }
+    .quick-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tag { border: 1px solid var(--line); background: #f3f0ea; border-radius: 999px; padding: 6px 12px; color: var(--subtext); cursor: pointer; font-size: 14px; }
+    .tag.active, .tag:hover { color: var(--primary); border-color: var(--primary); background: #ede8e0; }
+    .result-count { color: var(--subtext); margin-bottom: 12px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); transition: transform .2s ease, box-shadow .2s ease, background .2s ease; cursor: pointer; }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(55, 70, 85, 0.11); background: #fffdf9; }
+    .card h3 { margin-bottom: 4px; color: #31465b; font-size: 18px; }
+    .meta { font-size: 13px; color: var(--subtext); margin-bottom: 8px; }
+    .excerpt { color: #4b4b4b; font-size: 14px; margin-bottom: 12px; min-height: 52px; }
+    .label { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #f0ece5; color: #5f5b56; font-size: 12px; border: 1px solid var(--line); }
+    mark { background: rgba(176, 137, 104, 0.22); color: #714f33; padding: 0 2px; border-radius: 4px; }
+    .empty { margin: 26px 0; border: 1px dashed var(--line); border-radius: var(--radius); text-align: center; padding: 28px 14px; color: var(--subtext); display: none; background: #f5f2eb; }
+    .auth-card { margin-top: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+    .auth-status { margin-bottom: 12px; color: var(--subtext); font-size: 14px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; margin-bottom: 6px; color: #5f5b56; font-size: 14px; }
+    .field input, .field select, .field textarea { width: 100%; border: 1px solid var(--line); background: #f8f5ef; border-radius: 10px; padding: 10px 12px; font: inherit; color: var(--text); outline: none; }
+    .field textarea { min-height: 180px; resize: vertical; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--primary); }
+    .action-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-light { color: var(--primary); background: #e7e1d7; }
+    .modal { position: fixed; inset: 0; background: rgba(37, 46, 56, 0.35); display: none; align-items: center; justify-content: center; z-index: 40; padding: 20px; }
+    .modal-card { width: min(760px, 100%); max-height: 88vh; overflow: auto; background: #fbf9f3; border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+    .modal-card h2 { color: var(--primary); margin-bottom: 6px; }
+    .modal-close { margin-top: 14px; }
+    footer { margin-top: 46px; border-top: 1px solid var(--line); background: #f3efe8; }
+    .footer-inner { padding: 22px 0 16px; text-align: center; }
+    .footer-slogan { color: #6d6862; margin-bottom: 8px; }
+    .socials { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 10px; }
+    .socials span { border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; color: var(--primary); background: #efe9df; transition: transform .15s ease, color .2s ease; }
+    .socials span:hover { color: var(--accent); transform: scale(1.03); }
+    .foot-note { color: #9a948e; font-size: 12px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) {
+      .nav-inner { height: auto; padding: 10px 0; flex-wrap: wrap; }
+      .menu { order: 3; width: 100%; }
+      .input { width: 100%; }
+      .nav-search { width: 100%; }
+      .grid { grid-template-columns: 1fr; }
+      .hero { padding-top: 46px; }
+      .brand-wrap { width: 100%; justify-content: space-between; }
+      .user-chip { max-width: 160px; }
+    }
+    .douyin-link { display: flex; align-items: center; gap: 6px; color: #fff; background: linear-gradient(45deg, #fe2c55, #ed4264); border-radius: 999px; padding: 6px 12px; font-weight: 500; transition: all 0.3s ease; text-decoration: none; margin: 0 4px; }
+    .douyin-link:hover { background: linear-gradient(45deg, #ed4264, #fe2c55); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(254, 44, 85, 0.3); }
+    .douyin-icon { font-size: 16px; line-height: 1; }
+    .comments-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .comments-section h3 { margin-top: 0; margin-bottom: 12px; color: var(--primary); }
+    #commentsList { margin-bottom: 16px; }
+    .comment-item { background: #f5f2eb; padding: 14px; border-radius: 12px; margin-bottom: 10px; border: 1px solid var(--line); }
+    .comment-item .comment-author { font-weight: 600; margin-bottom: 4px; color: var(--primary); font-size: 14px; }
+    .comment-item .comment-content { margin-bottom: 6px; line-height: 1.6; }
+    .comment-item .comment-time { font-size: 12px; color: var(--subtext); }
+    .comment-form { display: flex; flex-direction: column; gap: 10px; }
+    .comment-form textarea { width: 100%; padding: 12px; border: 1px solid var(--line); background: #f8f5ef; border-radius: 10px; font: inherit; color: var(--text); outline: none; resize: vertical; min-height: 100px; }
+    .comment-form textarea:focus { border-color: var(--primary); }
+    .comment-form .btn { align-self: flex-start; }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand-wrap">
+        <a class="brand" href="#home">分享</a>
+        <a class="user-chip" id="userChip" href="user.html" title="进入用户信息页">
+          <div class="user-avatar" id="userAvatar">访</div>
+          <div class="user-meta">
+            <div class="user-name" id="userName">访客</div>
+            <div class="user-extra" id="userExtra">未登录</div>
+          </div>
+        </a>
+      </div>
+      <nav class="menu">
+        <a href="#home">首页</a>
+        <a href="#articles">文章列表</a>
+        <a href="javascript:void(0)" id="openRegister">注册</a>
+        <a href="submit.html">投稿上传</a>
+        <a href="admin.html" id="adminEntry" style="display: none;">管理员入口</a>
+        <a href="#search">搜索</a>
+      </nav>
+      <form class="nav-search" id="miniSearchForm">
+        <input class="input" id="miniSearchInput" placeholder="搜索文章标题/关键词">
+        <button class="btn" type="submit">搜索</button>
+      </form>
+    </div>
+  </header>
+
+  <main id="home" class="container">
+    <section class="hero">
+      <h1>记录文字，分享日常</h1>
+      <p>搜索美好，遇见同频文字</p>
+    </section>
+
+    <section id="search" class="section">
+      <h2 class="section-title">搜索文章</h2>
+      <p class="section-sub">输入标题、关键词或分类，查找你想看的文章</p>
+      <form class="nav-search" id="mainSearchForm">
+        <input class="input" id="searchInput" placeholder="输入标题、关键词或分类，查找你想看的文章">
+        <button class="btn" type="submit">🔍</button>
+      </form>
+      <div class="quick-tags">
+        <button class="tag" data-key="随笔" type="button">随笔</button>
+        <button class="tag" data-key="日常" type="button">日常</button>
+        <button class="tag" data-key="治愈" type="button">治愈文字</button>
+        <button class="tag" data-key="杂谈" type="button">杂谈</button>
+      </div>
+      <div class="result-count" id="resultCount">找到 0 篇相关文章</div>
+    </section>
+
+    <section id="articles" class="section">
+      <h2 class="section-title">文章阅读区</h2>
+      <p class="section-sub">点击卡片进入沉浸阅读</p>
+      <div class="grid" id="articleGrid"></div>
+      <div class="empty" id="emptyTip">🔎 暂无相关文章，试试其他关键词吧～</div>
+    </section>
+  </main>
+
+  <div class="modal" id="readerModal">
+    <article class="modal-card">
+      <h2 id="readerTitle"></h2>
+      <p class="meta" id="readerMeta"></p>
+      <div id="readerContent"></div>
+      <div class="comments-section">
+        <h3>评论</h3>
+        <div id="commentsList"></div>
+        <div class="comment-form">
+          <textarea id="commentInput" placeholder="写下你的评论..." rows="3"></textarea>
+          <button class="btn" id="submitComment">提交评论</button>
+        </div>
+      </div>
+      <button class="btn modal-close" id="closeReader">返回列表</button>
+    </article>
+  </div>
+
+  <div class="modal" id="registerModal">
+    <article class="modal-card">
+      <h2>账号注册</h2>
+      <p class="section-sub">用于账号注册与登录，投稿请前往导航中的投稿上传</p>
+      <div class="auth-card">
+        <p class="auth-status" id="authStatus">当前未登录</p>
+        <div class="field">
+          <label for="username">用户名</label>
+          <input id="username" placeholder="请输入用户名（至少2位）">
+        </div>
+        <div class="field">
+          <label for="password">密码</label>
+          <input id="password" type="password" placeholder="请输入密码（至少6位）">
+        </div>
+        <div class="field">
+          <label for="avatarInput">头像上传</label>
+          <input id="avatarInput" type="file" accept="image/*" style="padding: 4px 12px;">
+          <div id="avatarPreview" style="margin-top: 8px; display: flex; align-items: center; gap: 12px;">
+            <div id="avatarPreviewImage" style="width: 60px; height: 60px; border-radius: 50%; background: #8f9aa5; display: flex; align-items: center; justify-content: center; color: white; font-size: 18px; font-weight: 600;">预览</div>
+            <span id="avatarPreviewText" style="color: var(--subtext); font-size: 14px;">请选择图片文件</span>
+          </div>
+        </div>
+        <div class="action-row">
+          <button class="btn" id="registerBtn" type="button">注册</button>
+          <button class="btn btn-light" id="loginBtn" type="button">登录</button>
+          <button class="btn btn-light" id="logoutBtn" type="button">退出登录</button>
+          <button class="btn btn-light" id="updateAvatarBtn" type="button" style="display: none;">更新头像</button>
+          <button class="btn btn-light" id="applyAdminBtn" type="button" style="display: none;">申请副管理员</button>
+        </div>
+      </div>
+      <button class="btn modal-close" id="closeRegister">关闭</button>
+    </article>
+  </div>
+
+  <footer class="footer" style="background: var(--bg); border-top: 1px solid var(--line); padding: 20px 0;">
+    <div class="container" style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div class="douyin-section" style="display: flex; align-items: center; gap: 12px;">
+        <a href="https://www.douyin.com/user/self" target="_blank" class="douyin-link"><span class="douyin-icon">🎵</span> 抖音</a>
+        <a href="https://space.bilibili.com/" target="_blank" class="douyin-link" style="background: linear-gradient(45deg, #00a1d6, #00b5e5);"><span class="douyin-icon">📺</span> B站</a>
+      </div>
+      <p class="footer-slogan">用文字记录生活，用分享连接彼此</p>
+      <div class="socials">
+        <span>关于我们</span><span>联系方式</span><span>友情链接</span><span>帮助中心</span>
+      </div>
+      <p class="foot-note">© 2026 分享网站 · 基于 localStorage 构建 · 纯前端实现</p>
+    </div>
+  </footer>
+
+  <script>
+    function refreshData() {
+      articles = Database.getArticles();
+      users = Database.getUsers();
+      currentUser = Database.getCurrentUser();
+      avatarMap = Database.getAvatarMap();
+    }
+
+    refreshData();
+
+    let keyword = "";
+
+    const articleGrid = document.getElementById("articleGrid");
+    const emptyTip = document.getElementById("emptyTip");
+    const resultCount = document.getElementById("resultCount");
+    const readerModal = document.getElementById("readerModal");
+    const registerModal = document.getElementById("registerModal");
+    const readerTitle = document.getElementById("readerTitle");
+    const readerMeta = document.getElementById("readerMeta");
+    const readerContent = document.getElementById("readerContent");
+    const authStatus = document.getElementById("authStatus");
+    const usernameInput = document.getElementById("username");
+    const passwordInput = document.getElementById("password");
+    const userAvatar = document.getElementById("userAvatar");
+    const userName = document.getElementById("userName");
+    const userExtra = document.getElementById("userExtra");
+    const avatarInput = document.getElementById("avatarInput");
+    const avatarPreviewImage = document.getElementById("avatarPreviewImage");
+    const avatarPreviewText = document.getElementById("avatarPreviewText");
+    const updateAvatarBtn = document.getElementById("updateAvatarBtn");
+    const applyAdminBtn = document.getElementById("applyAdminBtn");
+
+    function excerpt(text) {
+      return text.replace(/\n+/g, " ").slice(0, 72) + (text.length > 72 ? "..." : "");
+    }
+
+    function escapeRegExp(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function highlight(text, key) {
+      if (!key) return text;
+      const reg = new RegExp("(" + escapeRegExp(key) + ")", "gi");
+      return text.replace(reg, "<mark>$1</mark>");
+    }
+
+    function searchArticles(key) {
+      refreshData();
+      const k = key.trim().toLowerCase();
+      const approvedArticles = articles.filter(a => a.status === "approved" || !a.status);
+      if (!k) return approvedArticles;
+      return approvedArticles.filter(a => {
+        const target = (a.title + " " + a.category + " " + a.author + " " + a.content).toLowerCase();
+        return target.includes(k);
+      });
+    }
+
+    function updateAuthStatus() {
+      authStatus.textContent = currentUser ? "当前登录用户：" + currentUser : "当前未登录";
+      updateUserChip();
+      updateAuthUI();
+    }
+
+    function greetingByHour() {
+      const hour = new Date().getHours();
+      if (hour < 6) return "深夜";
+      if (hour < 12) return "早上";
+      if (hour < 18) return "下午";
+      return "晚上";
+    }
+
+    function buildAvatarColor(name) {
+      const palette = ["#5b7187", "#7e6a9f", "#8a6b5f", "#6f8c76", "#607d8b", "#9b7b59"];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) hash += name.charCodeAt(i) * (i + 3);
+      return palette[Math.abs(hash) % palette.length];
+    }
+
+    function updateUserChip() {
+      const displayName = currentUser || "访客";
+      userAvatar.style.background = buildAvatarColor(displayName);
+      userAvatar.classList.remove("has-image");
+      if (currentUser && avatarMap[currentUser]) {
+        userAvatar.textContent = "";
+        userAvatar.style.backgroundImage = `url("${avatarMap[currentUser]}")`;
+        userAvatar.style.backgroundSize = "cover";
+        userAvatar.style.backgroundPosition = "center";
+        userAvatar.style.backgroundRepeat = "no-repeat";
+        userAvatar.classList.add("has-image");
+      } else {
+        userAvatar.textContent = displayName.slice(0, 1);
+        userAvatar.style.backgroundImage = "none";
+      }
+      userName.textContent = displayName;
+      userExtra.textContent = currentUser ? greetingByHour() + "好，欢迎回来" : "未登录，点此登录";
+
+      const adminEntry = document.getElementById("adminEntry");
+      if (currentUser && Database.isAdmin(currentUser)) {
+        adminEntry.style.display = "inline-block";
+      } else {
+        adminEntry.style.display = "none";
+      }
+    }
+
+    function updateAuthUI() {
+      if (currentUser) {
+        updateAvatarBtn.style.display = "inline-block";
+        applyAdminBtn.style.display = "inline-block";
+        if (avatarMap[currentUser]) {
+          avatarPreviewImage.textContent = "";
+          avatarPreviewImage.style.backgroundImage = `url("${avatarMap[currentUser]}")`;
+          avatarPreviewImage.style.backgroundSize = "cover";
+          avatarPreviewImage.style.backgroundPosition = "center";
+          avatarPreviewImage.style.backgroundRepeat = "no-repeat";
+          avatarPreviewText.textContent = "当前头像";
+        } else {
+          const displayName = currentUser || "访客";
+          avatarPreviewImage.textContent = displayName.slice(0, 1);
+          avatarPreviewImage.style.background = buildAvatarColor(displayName);
+          avatarPreviewImage.style.backgroundImage = "none";
+          avatarPreviewText.textContent = "未设置头像";
+        }
+      } else {
+        updateAvatarBtn.style.display = "none";
+        applyAdminBtn.style.display = "none";
+        avatarPreviewImage.textContent = "预览";
+        avatarPreviewImage.style.background = "#8f9aa5";
+        avatarPreviewImage.style.backgroundImage = "none";
+        avatarPreviewText.textContent = "请选择图片文件";
+      }
+    }
+
+    applyAdminBtn.addEventListener("click", () => {
+      refreshData();
+      if (!confirm("确定要申请成为副管理员吗？申请需要主管理员审批。")) return;
+      const adminApplications = Database.getAdminApplications();
+      if (adminApplications.find(app => app.username === currentUser)) { alert("您已经申请过副管理员，请勿重复申请"); return; }
+      if (Database.isAdmin(currentUser)) { alert("您已经是管理员了"); return; }
+      const user = users.find(u => u.username === currentUser);
+      if (!user) { alert("用户信息不存在"); return; }
+      adminApplications.push({ username: currentUser, password: user.password, createdAt: new Date().toISOString().slice(0, 10) });
+      Database.saveAdminApplications(adminApplications);
+      alert("申请已提交，等待主管理员审批");
+    });
+
+    avatarInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const imageUrl = event.target.result;
+        avatarPreviewImage.style.backgroundImage = `url("${imageUrl}")`;
+        avatarPreviewImage.style.backgroundSize = "cover";
+        avatarPreviewImage.style.backgroundPosition = "center";
+        avatarPreviewImage.textContent = "";
+        avatarPreviewText.textContent = file.name;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    updateAvatarBtn.addEventListener("click", () => {
+      refreshData();
+      const file = avatarInput.files[0];
+      if (!file) { alert("请先选择头像文件"); return; }
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        avatarMap[currentUser] = event.target.result;
+        Database.saveAvatarMap(avatarMap);
+        updateUserChip();
+        updateAuthUI();
+        alert("头像更新成功");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function render() {
+      const list = searchArticles(keyword);
+      resultCount.textContent = "找到 " + list.length + " 篇相关文章";
+      articleGrid.innerHTML = "";
+      if (!list.length) { emptyTip.style.display = "block"; return; }
+      emptyTip.style.display = "none";
+      list.forEach(article => {
+        const card = document.createElement("article");
+        card.className = "card";
+        card.innerHTML = `<h3>${highlight(article.title, keyword)}</h3><p class="meta">${article.createdAt} · 发布人：${highlight(article.author, keyword)}</p><p class="excerpt">${highlight(excerpt(article.content), keyword)}</p><span class="label">${highlight(article.category, keyword)}</span>`;
+        card.addEventListener("click", () => openReader(article.id));
+        articleGrid.appendChild(card);
+      });
+    }
+
+    let currentArticleId = null;
+
+    function openReader(id) {
+      const article = articles.find(a => a.id === id);
+      if (!article) return;
+      readerTitle.textContent = article.title;
+      readerMeta.textContent = article.createdAt + " · " + article.category + " · 发布人：" + article.author;
+      readerContent.innerHTML = article.content.split("\n").map(line => `<p>${line || "&nbsp;"}</p>`).join("");
+      readerModal.style.display = "flex";
+      loadComments(id);
+      currentArticleId = id;
+    }
+
+    function loadComments(articleId) {
+      const comments = Database.getComments(articleId);
+      const commentsList = document.getElementById("commentsList");
+      commentsList.innerHTML = "";
+      if (comments.length === 0) { commentsList.innerHTML = "<p style='color: var(--subtext); text-align: center;'>暂无评论，快来发表第一条评论吧！</p>"; return; }
+      comments.forEach(comment => {
+        const commentItem = document.createElement("div");
+        commentItem.className = "comment-item";
+        commentItem.innerHTML = `<div class="comment-author">${comment.author}</div><div class="comment-content">${comment.content}</div><div class="comment-time">${comment.createdAt}</div>`;
+        commentsList.appendChild(commentItem);
+      });
+    }
+
+    document.getElementById("submitComment").addEventListener("click", () => {
+      refreshData();
+      if (!currentUser) { alert("请先登录后再发表评论"); return; }
+      if (!currentArticleId) { alert("文章信息错误，请刷新页面重试"); return; }
+      const commentInput = document.getElementById("commentInput");
+      const content = commentInput.value.trim();
+      if (!content) { alert("请输入评论内容"); return; }
+      const comments = Database.getComments(currentArticleId);
+      comments.push({ author: currentUser, content, createdAt: new Date().toISOString().slice(0, 10) });
+      Database.saveComments(currentArticleId, comments);
+      loadComments(currentArticleId);
+      commentInput.value = "";
+      alert("评论发表成功");
+    });
+
+    document.getElementById("registerBtn").addEventListener("click", () => {
+      refreshData();
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+      if (username.length < 2) { alert("用户名至少需要2位"); return; }
+      if (password.length < 6) { alert("密码至少需要6位"); return; }
+      if (users.some(u => u.username === username)) { alert("用户名已存在，请更换"); return; }
+      users.push({ username, password });
+      Database.saveUsers(users);
+      currentUser = username;
+      Database.setCurrentUser(username);
+      updateAuthStatus();
+      passwordInput.value = "";
+      alert("注册成功，已自动登录");
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", () => {
+      refreshData();
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+      const matched = users.find(u => u.username === username && u.password === password);
+      if (!matched) { alert("用户名或密码错误"); return; }
+      currentUser = matched.username;
+      Database.setCurrentUser(currentUser);
+      updateAuthStatus();
+      passwordInput.value = "";
+      alert("登录成功");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      refreshData();
+      currentUser = "";
+      Database.clearCurrentUser();
+      updateAuthStatus();
+      alert("已退出登录");
+    });
+
+    document.getElementById("closeReader").addEventListener("click", () => { readerModal.style.display = "none"; });
+    readerModal.addEventListener("click", (e) => { if (e.target === readerModal) readerModal.style.display = "none"; });
+    document.getElementById("openRegister").addEventListener("click", () => { registerModal.style.display = "flex"; });
+    document.getElementById("closeRegister").addEventListener("click", () => { registerModal.style.display = "none"; });
+    registerModal.addEventListener("click", (e) => { if (e.target === registerModal) registerModal.style.display = "none"; });
+
+    document.getElementById("mainSearchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      keyword = document.getElementById("searchInput").value.trim();
+      render();
+      document.getElementById("articles").scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.getElementById("miniSearchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const value = document.getElementById("miniSearchInput").value.trim();
+      document.getElementById("searchInput").value = value;
+      keyword = value;
+      render();
+      document.getElementById("search").scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.querySelectorAll(".tag").forEach(tag => {
+      tag.addEventListener("click", () => {
+        document.querySelectorAll(".tag").forEach(t => t.classList.remove("active"));
+        tag.classList.add("active");
+        keyword = tag.dataset.key;
+        document.getElementById("searchInput").value = keyword;
+        render();
+      });
+    });
+
+    updateAuthStatus();
+    render();
+
+    Database.onStorageChange((changedKey) => {
+      refreshData();
+      render();
+      updateAuthStatus();
+    });
+
+    setInterval(() => {
+      const wasLoggedIn = currentUser;
+      refreshData();
+      if (wasLoggedIn && !currentUser) {
+        updateAuthStatus(); render();
+        alert("登录会话已过期，请重新登录");
+      } else if (wasLoggedIn !== currentUser) {
+        updateAuthStatus(); render();
+      }
+    }, 60000);
+  </script>
+</body>
+</html>

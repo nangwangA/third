@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理员后台 | 分享</title>
+  <script src="database.js"></script>
+  <style>
+    :root {
+      --primary: #3f5368; --bg: #f7f4ee; --line: #e2ddd5;
+      --text: #2f2f2f; --subtext: #88837d; --card: #fcfaf6;
+      --radius: 14px; --shadow: 0 6px 22px rgba(55,70,85,0.08);
+      --success: #4caf50; --danger: #f44336;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; background: var(--bg); color: var(--text); line-height: 1.8; }
+    .container { width: min(1100px,92%); margin: 0 auto; }
+    .topbar { position: sticky; top: 0; background: rgba(247,244,238,0.9); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); z-index: 10; }
+    .topbar-inner { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { color: var(--primary); font-size: 18px; text-decoration: none; }
+    .nav-link { color: var(--subtext); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; background: #f3f0ea; }
+    main { padding: 34px 0 42px; }
+    .title { color: var(--primary); font-size: 28px; margin-bottom: 8px; }
+    .sub { color: var(--subtext); margin-bottom: 18px; }
+
+    /* 角色信息卡片 */
+    .role-info-card {
+      background: linear-gradient(135deg, #3f5368, #5a6f85);
+      color: #fff; border-radius: var(--radius);
+      padding: 18px 24px; margin-bottom: 22px;
+      box-shadow: var(--shadow);
+    }
+    .role-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .role-title-row { display: flex; align-items: center; gap: 14px; }
+    .role-avatar {
+      width: 44px; height: 44px; border-radius: 12px; display: flex;
+      align-items: center; justify-content: center; font-size: 20px;
+      font-weight: 700; background: rgba(255,255,255,.18); flex-shrink: 0;
+    }
+    .role-username { font-size: 19px; font-weight: 700; letter-spacing: .3px; }
+    .role-badge {
+      display: inline-block; padding: 2px 12px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; margin-top: 2px;
+      background: rgba(255,255,255,.2);
+    }
+    .role-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+    .btn-exit {
+      border: 1px solid rgba(255,255,255,.35); cursor: pointer;
+      border-radius: 999px; height: 34px; padding: 0 16px;
+      font-size: 14px; color: #fff; background: rgba(255,255,255,.1);
+      transition: all .2s;
+    }
+    .btn-exit:hover { background: rgba(255,255,255,.2); }
+    .btn-manage {
+      border: 1px solid rgba(76,175,80,.5); cursor: pointer;
+      border-radius: 999px; height: 34px; padding: 0 16px;
+      font-size: 14px; color: #c8e6c9; background: rgba(76,175,80,.15);
+      transition: all .2s;
+    }
+    .btn-manage:hover { background: rgba(76,175,80,.28); }
+
+    .main-tabs { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; border-bottom: 2px solid var(--line); padding-bottom: 12px; }
+    .main-tab-btn {
+      border: 1px solid var(--line); background: #f3f0ea; border-radius: 999px;
+      padding: 8px 20px; color: var(--subtext); cursor: pointer; font-size: 15px;
+      transition: all .2s ease; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+    }
+    .main-tab-btn.active { color: var(--primary); border-color: var(--primary); background: #ede8e0; font-weight: 600; }
+    .main-tab-btn:hover:not(.active) { color: var(--primary); background: #f7f5f0; }
+
+    .status-filter { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .filter-btn { border: 1px solid var(--line); background: #f3f0ea; border-radius: 999px; padding: 6px 12px; color: var(--subtext); cursor: pointer; font-size: 14px; }
+    .filter-btn.active { color: var(--primary); border-color: var(--primary); background: #ede8e0; }
+
+    .article-list { display: flex; flex-direction: column; gap: 12px; }
+    .article-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .article-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .article-title { font-size: 18px; color: var(--primary); font-weight: 500; }
+    .article-status { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .status-pending { background: #fff3cd; color: #856404; }
+    .status-approved { background: #d4edda; color: #155724; }
+    .status-rejected { background: #f8d7da; color: #721c24; }
+    .article-meta { font-size: 14px; color: var(--subtext); margin-bottom: 12px; }
+    .article-content { font-size: 14px; color: #4b4b4b; margin-bottom: 16px; line-height: 1.6; }
+    .article-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn { border: 0; cursor: pointer; border-radius: 999px; height: 32px; padding: 0 12px; font-size: 14px; }
+    .btn-success { color: #fff; background: var(--success); }
+    .btn-danger { color: #fff; background: var(--danger); }
+    .btn-light { color: var(--primary); background: #e7e1d7; }
+    .empty { margin: 26px 0; border: 1px dashed var(--line); border-radius: var(--radius); text-align: center; padding: 28px 14px; color: var(--subtext); background: #f5f2eb; }
+    .login-section { max-width: 400px; margin: 60px auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; margin-bottom: 6px; color: #5f5b56; font-size: 14px; }
+    .field input { width: 100%; border: 1px solid var(--line); background: #f8f5ef; border-radius: 10px; padding: 10px 12px; font: inherit; color: var(--text); outline: none; }
+    .field input:focus { border-color: var(--primary); }
+
+    /* 评论管理样式 */
+    .comment-search-row { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+    .comment-search-input {
+      flex: 1; min-width: 200px; height: 38px; border: 1px solid var(--line);
+      background: #f8f5ef; border-radius: 10px; padding: 0 14px; font: inherit;
+      color: var(--text); outline: none;
+    }
+    .comment-search-input:focus { border-color: var(--primary); }
+    .comment-article-group { margin-bottom: 20px; }
+    .comment-article-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; background: linear-gradient(135deg, #e8e4dc, #f0ece4);
+      border: 1px solid var(--line); border-radius: 12px 12px 0 0;
+      cursor: pointer; transition: background .2s;
+    }
+    .comment-article-header:hover { background: linear-gradient(135deg, #ddd9d1, #e6e2da); }
+    .comment-article-title { font-size: 16px; font-weight: 600; color: var(--primary); }
+    .comment-article-meta { font-size: 13px; color: var(--subtext); }
+    .comment-article-count { padding: 3px 10px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 600; }
+    .comment-list { border: 1px solid var(--line); border-top: none; border-radius: 0 0 12px 12px; overflow: hidden; }
+    .comment-item-admin {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      background: #faf8f4; transition: background .15s;
+    }
+    .comment-item-admin:last-child { border-bottom: none; }
+    .comment-item-admin:hover { background: #f5f2eb; }
+    .comment-body-admin { flex: 1; }
+    .comment-author-admin { font-weight: 600; color: var(--primary); font-size: 14px; margin-bottom: 4px; }
+    .comment-text-admin { font-size: 14px; color: #4b4b4b; line-height: 1.6; margin-bottom: 4px; }
+    .comment-time-admin { font-size: 12px; color: var(--subtext); }
+    .btn-delete-sm {
+      border: 0; cursor: pointer; border-radius: 8px; height: 30px; padding: 0 10px;
+      font-size: 12px; color: #fff; background: var(--danger); white-space: nowrap; flex-shrink: 0;
+      margin-left: 10px; transition: opacity .2s;
+    }
+    .btn-delete-sm:hover { opacity: .85; }
+    .collapsed .comment-list { display: none; }
+    .collapsed .comment-article-header { border-radius: 12px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html">分享 · 管理员后台</a>
+      <a class="nav-link" href="index.html">返回首页</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 登录区域 -->
+    <div id="loginSection" class="login-section">
+      <h2 class="title">管理员登录</h2>
+      <p class="sub">请输入管理员账号和密码</p>
+      <div class="field"><label for="adminUsername">用户名</label><input type="text" id="adminUsername" placeholder="请输入管理员用户名"></div>
+      <div class="field"><label for="adminPassword">密码</label><input type="password" id="adminPassword" placeholder="请输入管理员密码"></div>
+      <div style="display:flex;gap:10px;"><button class="btn" id="loginBtn">登录</button></div>
+    </div>
+
+    <!-- 管理后台主区域 -->
+    <div id="adminSection" style="display:none;">
+      <!-- 角色信息卡片 -->
+      <div id="roleInfoCard" class="role-info-card"></div>
+
+      <!-- 主标签页切换 -->
+      <div class="main-tabs" id="mainTabsRow">
+        <button class="main-tab-btn active" data-panel="articlesPanel">📋 稿件审批</button>
+        <button class="main-tab-btn" data-panel="commentsPanel">💬 评论管理</button>
+      </div>
+
+      <!-- 面板1: 稿件审批 -->
+      <div id="articlesPanel" class="tab-panel active">
+        <div class="status-filter">
+          <button class="filter-btn active" data-status="all">全部</button>
+          <button class="filter-btn" data-status="pending">待审批</button>
+          <button class="filter-btn" data-status="approved">已通过</button>
+          <button class="filter-btn" data-status="rejected">已拒绝</button>
+        </div>
+        <div class="article-list" id="articleList"></div>
+        <div class="empty" id="emptyTip">暂无稿件需要审批</div>
+      </div>
+
+      <!-- 面板2: 评论管理 -->
+      <div id="commentsPanel" class="tab-panel">
+        <div class="comment-search-row">
+          <input class="comment-search-input" id="commentSearchInput" placeholder="搜索评论内容或作者名...">
+          <button class="btn" id="commentSearchBtn">搜索</button>
+          <button class="btn btn-light" id="clearCommentSearchBtn">清除</button>
+        </div>
+        <div id="commentManagementArea"></div>
+        <div class="empty" id="commentEmptyTip" style="display:none;">暂无评论数据</div>
+      </div>
+    </div>
+
+    <!-- 管理员管理模态框 -->
+    <div class="modal" id="adminModal" style="position:fixed;inset:0;background:rgba(37,46,56,0.35);display:none;align-items:center;justify-content:center;z-index:40;padding:20px;">
+      <div class="modal-card" style="width:min(600px,100%);max-height:88vh;overflow:auto;background:#fbf9f3;border:1px solid var(--line);border-radius:18px;padding:22px;">
+        <h2>管理员管理</h2>
+        <div style="display:flex;gap:10px;margin-bottom:20px;">
+          <button class="btn" id="tabDeputies" style="flex:1;">现有副管理员</button>
+          <button class="btn btn-light" id="tabApplications" style="flex:1;">副管理员申请</button>
+        </div>
+        <div id="deputyTab">
+          <p class="sub">管理副管理员账号（仅主管理员可用）</p>
+          <div class="field"><label for="newAdminUsername">新副管理员用户名</label><input type="text" id="newAdminUsername" placeholder="请输入用户名"></div>
+          <div class="field"><label for="newAdminPassword">新副管理员密码</label><input type="password" id="newAdminPassword" placeholder="请输入密码"></div>
+          <div class="action-row" style="margin-bottom:20px;display:flex;gap:10px;"><button class="btn" id="addAdminBtn">添加副管理员</button></div>
+          <h3 style="margin-bottom:10px;color:var(--primary);">现有副管理员</h3>
+          <div id="deputyList" style="margin-bottom:20px;"></div>
+        </div>
+        <div id="applicationTab" style="display:none;">
+          <p class="sub">审批副管理员申请</p>
+          <div id="applicationList" style="margin-bottom:20px;"></div>
+        </div>
+        <button class="btn" id="closeAdminModal">关闭</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const adminTokenKey = "onepage_admin_token";
+    let admins = Database.getAdmins();
+    let articles = Database.getArticles();
+    articles = articles.map(a => ({ ...a, status: a.status || "pending" }));
+    Database.saveArticles(articles);
+    let adminApplications = Database.getAdminApplications();
+
+    const loginSection = document.getElementById("loginSection");
+    const adminSection = document.getElementById("adminSection");
+    const adminUsernameEl = document.getElementById("adminUsername");
+    const adminPasswordEl = document.getElementById("adminPassword");
+    const loginBtn = document.getElementById("loginBtn");
+    const adminManageBtn = document.getElementById("adminManageBtn");
+    const adminInfo = document.getElementById("adminInfo");
+    const articleList = document.getElementById("articleList");
+    const emptyTip = document.getElementById("emptyTip");
+    const filterBtns = document.querySelectorAll(".filter-btn");
+    const adminModal = document.getElementById("adminModal");
+    const closeAdminModal = document.getElementById("closeAdminModal");
+    const addAdminBtn = document.getElementById("addAdminBtn");
+    const newAdminUsername = document.getElementById("newAdminUsername");
+    const newAdminPassword = document.getElementById("newAdminPassword");
+    const deputyList = document.getElementById("deputyList");
+    const tabDeputies = document.getElementById("tabDeputies");
+    const tabApplications = document.getElementById("tabApplications");
+    const deputyTab = document.getElementById("deputyTab");
+    const applicationTab = document.getElementById("applicationTab");
+    const applicationList = document.getElementById("applicationList");
+
+    // 角色卡片
+    const roleInfoCard = document.getElementById("roleInfoCard");
+
+    // 评论管理相关元素
+    const commentManagementArea = document.getElementById("commentManagementArea");
+    const commentEmptyTip = document.getElementById("commentEmptyTip");
+    const commentSearchInput = document.getElementById("commentSearchInput");
+    const commentSearchBtn = document.getElementById("commentSearchBtn");
+    const clearCommentSearchBtn = document.getElementById("clearCommentSearchBtn");
+
+    let currentFilter = "all";
+    let currentAdmin = null;
+    let commentKeyword = "";
+
+    function refreshData() {
+      admins = Database.getAdmins();
+      articles = Database.getArticles();
+      adminApplications = Database.getAdminApplications();
+    }
+
+    function isMain() { return currentAdmin && currentAdmin.role === "main"; }
+
+    function tryRestoreSession() {
+      refreshData();
+      const sessionUser = Database.getCurrentUser();
+      if (!sessionUser) return false;
+      if (admins.main.username === sessionUser) { currentAdmin = admins.main; return true; }
+      const deputy = admins.deputies.find(d => d.username === sessionUser);
+      if (deputy) { currentAdmin = deputy; return true; }
+      return false;
+    }
+
+    function login() {
+      refreshData();
+      const username = adminUsernameEl.value.trim();
+      const password = adminPasswordEl.value;
+      if (admins.main.username === username && admins.main.password === password) {
+        currentAdmin = admins.main; Database.setCurrentUser(username); showAdminSection();
+      } else {
+        const deputy = admins.deputies.find(d => d.username === username && d.password === password);
+        if (deputy) { currentAdmin = deputy; Database.setCurrentUser(username); showAdminSection(); }
+        else alert("用户名或密码错误，请重试");
+      }
+    }
+
+    function logout() {
+      refreshData();
+      currentAdmin = null; Database.clearCurrentUser(); localStorage.removeItem(adminTokenKey);
+      adminSection.style.display = "none"; loginSection.style.display = "block";
+      adminUsernameEl.value = ""; adminPasswordEl.value = "";
+    }
+
+    // ========== 渲染角色信息卡片 ==========
+    function renderRoleCard() {
+      if (!currentAdmin) return;
+      const main = isMain();
+      const manageBtnHtml = main ? `<button class="btn-manage" id="adminManageInline">管理副管理员</button>` : "";
+      roleInfoCard.innerHTML = `
+        <div class="role-header">
+          <div class="role-title-row">
+            <div class="role-avatar">${currentAdmin.username.slice(0, 1).toUpperCase()}</div>
+            <div>
+              <div class="role-username">${currentAdmin.username}</div>
+              <span class="role-badge">${main ? "主管理员" : "副管理员"}</span>
+            </div>
+          </div>
+          <div class="role-actions">
+            ${manageBtnHtml}
+            <button class="btn-exit" id="logoutBtn">退出登录</button>
+          </div>
+        </div>`;
+      document.getElementById("logoutBtn").addEventListener("click", logout);
+      if (main) {
+        document.getElementById("adminManageInline").addEventListener("click", () => {
+          refreshData(); adminModal.style.display = "flex"; renderDeputyList(); renderApplicationList();
+        });
+      }
+    }
+
+    function showAdminSection() {
+      loginSection.style.display = "none"; adminSection.style.display = "block";
+      renderRoleCard();
+      renderArticles();
+      renderComments();
+    }
+
+    // ========== 主标签页切换 ==========
+    document.querySelectorAll(".main-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".main-tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        const panelId = btn.dataset.panel;
+        document.getElementById(panelId).classList.add("active");
+        if (panelId === "commentsPanel") renderComments(commentKeyword);
+      });
+    });
+
+    // ========== 稿件审批 ==========
+    function renderArticles() {
+      refreshData();
+      let filtered = currentFilter === "all" ? articles : articles.filter(a => a.status === currentFilter);
+      if (!filtered.length) { articleList.innerHTML = ""; emptyTip.style.display = "block"; return; }
+      emptyTip.style.display = "none"; articleList.innerHTML = "";
+      filtered.forEach(article => {
+        const card = document.createElement("div"); card.className = "article-card";
+        let actions = "";
+        if (article.status === "pending") actions = `<button class="btn btn-success" data-id="${article.id}" data-action="approve">通过</button><button class="btn btn-danger" data-id="${article.id}" data-action="reject">拒绝</button>`;
+        else if (article.status === "approved") actions = `<button class="btn btn-danger" data-id="${article.id}" data-action="reject">撤销</button><button class="btn btn-light" data-id="${article.id}" data-action="view">查看</button>`;
+        else actions = `<button class="btn btn-success" data-id="${article.id}" data-action="approve">重新通过</button><button class="btn btn-light" data-id="${article.id}" data-action="view">查看</button>`;
+        card.innerHTML = `
+          <div class="article-header"><h3 class="article-title">${article.title}</h3><span class="article-status status-${article.status}">${article.status==="pending"?"待审批":article.status==="approved"?"已通过":"已拒绝"}</span></div>
+          <p class="article-meta">${article.createdAt} · 作者：${article.author} · 分类：${article.category}</p>
+          <div class="article-content">${article.content.replace(/\n/g,"<br>")}</div>
+          <div class="article-actions">${actions}</div>`;
+        articleList.appendChild(card);
+      });
+      document.querySelectorAll(".btn-success,.btn-danger").forEach(btn => {
+        btn.addEventListener("click", (e) => handleArticleAction(e.target.dataset.id, e.target.dataset.action));
+      });
+    }
+
+    function handleArticleAction(id, action) {
+      refreshData();
+      const idx = articles.findIndex(a => a.id === id);
+      if (idx !== -1) {
+        articles[idx].status = action === "approve" ? "approved" : "rejected";
+        Database.saveArticles(articles);
+        renderArticles(); alert(`文章已${action==="approve"?"通过":"拒绝"}`);
+      }
+    }
+
+    // ========== 评论管理 ==========
+    function getAllComments() {
+      refreshData();
+      const result = [];
+      articles.forEach(article => {
+        const comments = Database.getComments(article.id);
+        comments.forEach((comment, cIdx) => {
+          result.push({ ...comment, articleId: article.id, articleTitle: article.title, commentIndex: cIdx });
+        });
+      });
+      return result;
+    }
+
+    function deleteComment(articleId, commentIndex) {
+      refreshData();
+      const comments = Database.getComments(articleId);
+      if (commentIndex >= 0 && commentIndex < comments.length) {
+        const deleted = comments.splice(commentIndex, 1)[0];
+        Database.saveComments(articleId, comments);
+        return deleted;
+      }
+      return null;
+    }
+
+    function renderComments(keyword) {
+      refreshData();
+      commentManagementArea.innerHTML = "";
+      const k = (keyword || "").trim().toLowerCase();
+      let totalComments = 0;
+
+      articles.forEach(article => {
+        const comments = Database.getComments(article.id);
+        let filteredComments = comments;
+        if (k) filteredComments = comments.filter(c => (c.author || "").toLowerCase().includes(k) || (c.content || "").toLowerCase().includes(k));
+        if (!filteredComments.length) return;
+        totalComments += filteredComments.length;
+
+        const group = document.createElement("div"); group.className = "comment-article-group";
+
+        const header = document.createElement("div"); header.className = "comment-article-header";
+        header.innerHTML = `
+          <div>
+            <span class="comment-article-title">${article.title}</span>
+            <span class="comment-article-meta" style="margin-left:10px;">${article.author} · ${article.category} · ${article.createdAt}</span>
+          </div>
+          <span class="comment-article-count">${filteredComments.length} 条评论</span>`;
+
+        const list = document.createElement("div"); list.className = "comment-list";
+        filteredComments.forEach((comment, displayIdx) => {
+          const realIndex = k ? comments.indexOf(comment) : displayIdx;
+          const item = document.createElement("div"); item.className = "comment-item-admin";
+          item.innerHTML = `
+            <div class="comment-body-admin">
+              <div class="comment-author-admin">${comment.author || "匿名"}</div>
+              <div class="comment-text-admin">${k ? highlightText(comment.content || "", k) : (comment.content || "")}</div>
+              <div class="comment-time-admin">${comment.createdAt || ""}</div>
+            </div>
+            <button class="btn-delete-sm" data-article-id="${article.id}" data-comment-idx="${realIndex}">删除</button>`;
+          list.appendChild(item);
+        });
+
+        list.querySelectorAll(".btn-delete-sm").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const aid = btn.dataset.articleId; const cidx = parseInt(btn.dataset.commentIdx);
+            if (!confirm("确定要删除这条评论吗？")) return;
+            const deleted = deleteComment(aid, cidx);
+            if (deleted) { alert(`已删除 ${deleted.author || "匿名"} 的评论`); renderComments(commentKeyword); }
+            else alert("删除失败，请刷新页面重试");
+          });
+        });
+
+        header.addEventListener("click", () => group.classList.toggle("collapsed"));
+        group.appendChild(header); group.appendChild(list);
+        commentManagementArea.appendChild(group);
+      });
+
+      if (totalComments === 0) {
+        commentEmptyTip.style.display = "block"; commentManagementArea.innerHTML = "";
+        commentEmptyTip.textContent = k ? `未找到包含 "${k}" 的评论` : "暂无评论数据";
+      } else commentEmptyTip.style.display = "none";
+    }
+
+    function highlightText(text, key) {
+      if (!key || !text) return text;
+      const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const reg = new RegExp("(" + escaped + ")", "gi");
+      return text.replace(reg, "<mark style='background:rgba(244,67,54,0.2);color:#c62828;padding:0 2px;border-radius:3px;'>$1</mark>");
+    }
+
+    commentSearchBtn.addEventListener("click", () => { commentKeyword = commentSearchInput.value.trim(); renderComments(commentKeyword); });
+    clearCommentSearchBtn.addEventListener("click", () => { commentSearchInput.value = ""; commentKeyword = ""; renderComments(""); });
+    commentSearchInput.addEventListener("keypress", (e) => { if (e.key === "Enter") { commentKeyword = commentSearchInput.value.trim(); renderComments(commentKeyword); } });
+
+    // ========== 副管理员管理 ==========
+    function renderDeputyList() {
+      refreshData(); deputyList.innerHTML = "";
+      admins.deputies.forEach((deputy, i) => {
+        const item = document.createElement("div");
+        item.style.display = "flex"; item.style.justifyContent = "space-between"; item.style.alignItems = "center"; item.style.padding = "8px 0"; item.style.borderBottom = "1px solid var(--line)";
+        item.innerHTML = `<span>${deputy.username} <span style="color:var(--subtext);font-size:12px;">(副)</span></span><button class="btn btn-danger" style="height:28px;padding:0 10px;font-size:12px;" data-index="${i}">删除</button>`;
+        deputyList.appendChild(item);
+      });
+      deputyList.querySelectorAll(".btn-danger").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const idx = parseInt(e.target.dataset.index);
+          if (confirm(`确定要删除副管理员 ${admins.deputies[idx].username} 吗？`)) {
+            admins.deputies.splice(idx, 1); Database.saveAdmins(admins); renderDeputyList();
+          }
+        });
+      });
+    }
+
+    function renderApplicationList() {
+      refreshData(); applicationList.innerHTML = "";
+      if (!adminApplications.length) { applicationList.innerHTML = "<p style='color:var(--subtext);text-align:center;'>暂无副管理员申请</p>"; return; }
+      adminApplications.forEach((app, i) => {
+        const item = document.createElement("div");
+        item.style.display = "flex"; item.style.justifyContent = "space-between"; item.style.alignItems = "center"; item.style.padding = "12px"; item.style.border = "1px solid var(--line)"; item.style.borderRadius = "8px"; item.style.marginBottom = "8px";
+        item.innerHTML = `<div><div><strong>用户名：</strong>${app.username}</div><div style="font-size:12px;color:var(--subtext);margin-top:4px;">申请时间：${app.createdAt}</div></div><div style="display:flex;gap:6px;"><button class="btn btn-success" style="height:28px;padding:0 10px;font-size:12px;" data-index="${i}" data-action="approve">同意</button><button class="btn btn-danger" style="height:28px;padding:0 10px;font-size:12px;" data-index="${i}" data-action="reject">拒绝</button></div>`;
+        applicationList.appendChild(item);
+      });
+      applicationList.querySelectorAll(".btn-success,.btn-danger").forEach(btn => {
+        btn.addEventListener("click", (e) => handleApplication(parseInt(e.target.dataset.index), e.target.dataset.action));
+      });
+    }
+
+    function handleApplication(index, action) {
+      const app = adminApplications[index];
+      if (action === "approve") { admins.deputies.push({ username: app.username, password: app.password, role: "deputy" }); Database.saveAdmins(admins); renderDeputyList(); }
+      adminApplications.splice(index, 1); Database.saveAdminApplications(adminApplications);
+      renderApplicationList();
+      alert(action === "approve" ? "已同意该用户的副管理员申请" : "已拒绝该用户的副管理员申请");
+    }
+
+    loginBtn.addEventListener("click", login);
+
+    closeAdminModal.addEventListener("click", () => { adminModal.style.display = "none"; });
+
+    tabDeputies.addEventListener("click", () => { deputyTab.style.display = "block"; applicationTab.style.display = "none"; tabDeputies.className = "btn"; tabApplications.className = "btn btn-light"; });
+    tabApplications.addEventListener("click", () => { deputyTab.style.display = "none"; applicationTab.style.display = "block"; tabDeputies.className = "btn btn-light"; tabApplications.className = "btn"; });
+
+    addAdminBtn.addEventListener("click", () => {
+      refreshData();
+      const u = newAdminUsername.value.trim(); const p = newAdminPassword.value;
+      if (!u || !p) { alert("请填写完整的用户名和密码"); return; }
+      if (admins.deputies.find(d => d.username === u)) { alert("该用户名已存在"); return; }
+      admins.deputies.push({ username: u, password: p, role: "deputy" }); Database.saveAdmins(admins);
+      newAdminUsername.value = ""; newAdminPassword.value = ""; renderDeputyList(); alert("副管理员添加成功");
+    });
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        filterBtns.forEach(b => b.classList.remove("active")); btn.classList.add("active");
+        currentFilter = btn.dataset.status; renderArticles();
+      });
+    });
+
+    if (tryRestoreSession()) { showAdminSection(); }
+
+    Database.onStorageChange(() => {
+      refreshData();
+      if (currentAdmin) {
+        renderRoleCard(); renderArticles();
+        if (document.getElementById("commentsPanel").classList.contains("active")) renderComments(commentKeyword);
+      }
+    });
+
+    setInterval(() => {
+      const wasLoggedIn = !!currentAdmin;
+      refreshData();
+      if (wasLoggedIn && !Database.isSessionValid()) { logout(); alert("管理员会话已过期，请重新登录"); }
+    }, 60000);
+  </script>
+</body>
+</html>
